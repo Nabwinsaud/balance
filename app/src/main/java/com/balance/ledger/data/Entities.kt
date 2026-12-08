@@ -69,6 +69,21 @@ data class Todo(
     val remindAt: Long? = null,
 )
 
+/** A money movement read from a bank SMS (Expenses tab). Only these fields are kept, never the SMS text. */
+@Entity(tableName = "bank_txns", indices = [Index(value = ["smsId"], unique = true)])
+data class BankTxn(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** The SMS row id, so re-scanning never adds the same message twice. */
+    val smsId: Long,
+    val bank: String,
+    val credit: Boolean,
+    /** NPR paisa. */
+    val amountMinor: Long,
+    val at: Long,
+    val remarks: String,
+    val hidden: Boolean,
+)
+
 /** A person plus their computed balance. balance > 0 → they owe you; < 0 → you owe them. */
 data class PersonSummary(
     @Embedded val person: Person,

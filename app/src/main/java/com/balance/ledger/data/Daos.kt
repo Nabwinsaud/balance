@@ -93,3 +93,24 @@ interface TodoDao {
     @Delete
     suspend fun delete(todo: Todo)
 }
+
+@Dao
+interface BankTxnDao {
+    @Query("SELECT * FROM bank_txns WHERE hidden = 0 ORDER BY at DESC")
+    fun observeVisible(): Flow<List<BankTxn>>
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.IGNORE)
+    suspend fun insertAll(txns: List<BankTxn>): List<Long>
+
+    @Query("UPDATE bank_txns SET hidden = :hidden WHERE id = :id")
+    suspend fun setHidden(id: Long, hidden: Boolean)
+
+    @Query("SELECT COUNT(*) FROM bank_txns WHERE hidden = 1")
+    fun observeHiddenCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM bank_txns")
+    suspend fun count(): Int
+
+    @Query("UPDATE bank_txns SET hidden = 0")
+    suspend fun unhideAll()
+}

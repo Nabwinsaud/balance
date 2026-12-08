@@ -14,8 +14,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // Bump both for every release: versionCode +1, versionName = semver, git tag v<versionName>.
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
     }
 
     buildTypes {
@@ -69,6 +69,7 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.profileinstaller)
     implementation(libs.zxing.core)
+    implementation(libs.androidx.biometric)
     implementation(libs.gms.code.scanner)
     testImplementation(libs.junit)
 }

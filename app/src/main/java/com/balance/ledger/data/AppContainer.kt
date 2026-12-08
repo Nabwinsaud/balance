@@ -9,6 +9,7 @@ class AppContainer(context: Context) {
 
     val ledger by lazy { LedgerRepository(db) }
     val todos by lazy { TodoRepository(db) }
+    val expenses by lazy { ExpenseRepository(appContext, db.bankTxnDao(), settings) }
     val settings by lazy { SettingsRepository(appContext) }
     val contentResolver get() = appContext.contentResolver
 

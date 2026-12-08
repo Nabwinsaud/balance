@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.*
@@ -93,6 +94,32 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel(factory = SettingsViewModel
                     SettingRow(Icons.Outlined.DarkMode, "Theme", state.themeMode.label()) { pickTheme = true }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingRow(Icons.Outlined.Alarm, "Reminder sound", "${state.reminderSound.label} · rings until you stop it") { pickSound = true }
+                }
+            }
+            item { SectionLabel("Security") }
+            item {
+                val activity = androidx.compose.ui.platform.LocalContext.current as androidx.fragment.app.FragmentActivity
+                SettingsGroup {
+                    ListItem(
+                        headlineContent = { Text("App lock") },
+                        supportingContent = { Text("Fingerprint, face or phone PIN to open Balance. Also hides it in Recents and blocks screenshots.") },
+                        leadingContent = { Icon(Icons.Outlined.Fingerprint, null, tint = MaterialTheme.colorScheme.primary) },
+                        trailingContent = { Switch(checked = state.appLock, onCheckedChange = null) },
+                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                        modifier = Modifier.clickable {
+                            val turnOn = !state.appLock
+                            if (turnOn && !com.balance.ledger.util.AppLock.available(activity)) {
+                                vm.say("Set up a fingerprint or screen lock in phone Settings first")
+                            } else {
+                                // Confirm it's really you, both to turn on and to turn off.
+                                com.balance.ledger.util.AppLock.prompt(
+                                    activity,
+                                    if (turnOn) "Turn on App lock" else "Turn off App lock",
+                                    onSuccess = { vm.setAppLock(turnOn) },
+                                )
+                            }
+                        },
+                    )
                 }
             }
             item { SectionLabel("Data") }

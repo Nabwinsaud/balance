@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
@@ -31,6 +33,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.balance.ledger.ui.expenses.ExpensesScreen
 import com.balance.ledger.ui.people.PeopleScreen
 import com.balance.ledger.ui.person.PersonScreen
 import com.balance.ledger.ui.person.PersonViewModel
@@ -39,6 +42,7 @@ import com.balance.ledger.ui.todos.TodosScreen
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
     Balance("balance", "Balance", Icons.Outlined.AccountBalanceWallet, Icons.Filled.AccountBalanceWallet),
+    Expenses("expenses", "Expenses", Icons.Outlined.ReceiptLong, Icons.Filled.ReceiptLong),
     Todos("todos", "To-dos", Icons.Outlined.TaskAlt, Icons.Filled.TaskAlt),
     Settings("settings", "Settings", Icons.Outlined.Settings, Icons.Filled.Settings),
 }
@@ -85,6 +89,7 @@ fun AppRoot() {
             exitTransition = { fadeOut(tween(120)) },
         ) {
             composable(Tab.Balance.route) { PeopleScreen(onOpenPerson = openPerson) }
+            composable(Tab.Expenses.route) { ExpensesScreen() }
             composable(Tab.Todos.route) { TodosScreen(onOpenPerson = openPerson) }
             composable(Tab.Settings.route) { SettingsScreen() }
             composable(

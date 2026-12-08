@@ -33,6 +33,7 @@ data class SettingsUiState(
     val defaultCurrency: String = SettingsRepository.DEFAULT_CURRENCY,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val reminderSound: ReminderSound = ReminderSound.ALARM,
+    val appLock: Boolean = false,
 )
 
 class SettingsViewModel(
@@ -42,8 +43,8 @@ class SettingsViewModel(
     private val app: BalanceApp,
 ) : ViewModel() {
 
-    val state: StateFlow<SettingsUiState> = combine(settings.defaultCurrency, settings.themeMode, settings.reminderSound) { c, t, r ->
-        SettingsUiState(c, t, r)
+    val state: StateFlow<SettingsUiState> = combine(settings.defaultCurrency, settings.themeMode, settings.reminderSound, settings.appLock) { c, t, r, l ->
+        SettingsUiState(c, t, r, l)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
     private val _message = MutableStateFlow<String?>(null)
@@ -51,6 +52,8 @@ class SettingsViewModel(
 
     fun setCurrency(code: String) = viewModelScope.launch { settings.setDefaultCurrency(code) }
     fun setTheme(mode: ThemeMode) = viewModelScope.launch { settings.setThemeMode(mode) }
+    fun setAppLock(on: Boolean) = viewModelScope.launch { settings.setAppLock(on) }
+    fun say(text: String) { _message.value = text }
     fun setReminderSound(sound: ReminderSound) = viewModelScope.launch { settings.setReminderSound(sound) }
     fun messageShown() { _message.value = null }
 
