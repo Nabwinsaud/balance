@@ -114,7 +114,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel(factory = SettingsViewModel
             item { SectionLabel("About") }
             item {
                 SettingsGroup {
-                    SettingRow(Icons.Outlined.Info, "Balance 1.0", "Your data stays on this phone. Use Back up to keep a copy.", null)
+                    SettingRow(Icons.Outlined.Info, "Balance ${com.balance.ledger.BuildConfig.VERSION_NAME}", "Your data stays on this phone. Use Back up to keep a copy.", null)
                 }
             }
         }

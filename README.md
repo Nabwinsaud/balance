@@ -11,6 +11,16 @@ I used to track lent and borrowed money in my phone's notes app and kept making 
   <img src="docs/screenshots/04-qr.png" width="24%" alt="Share a ledger as a QR code" />
 </p>
 
+## Download
+
+**[⬇ Download the latest APK](https://github.com/Nabwinsaud/balance/releases/latest)** · Android 8.0 or newer · free, no ads, no account
+
+1. Open the link on your Android phone and download `Balance-x.y.z.apk` under **Assets**.
+2. Open the file. If Android asks, allow your browser or Files app to **install unknown apps**.
+3. Play Protect may say the app is from an unknown developer, because it isn't on the Play Store. Tap **More details → Install anyway**.
+
+**Updating:** install the newer APK over the old one; your data stays. Back up first anyway (Settings → Back up). What changed in each version: [CHANGELOG](CHANGELOG.md).
+
 ## How it works
 
 ### 1. People and balances
