@@ -1,0 +1,11 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+.kotlin/
+# personal tooling, not part of the app
+.claude/
+skills-lock.json
+*.apk

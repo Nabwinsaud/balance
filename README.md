@@ -1,0 +1,75 @@
+# Balance
+
+A small, offline Android app for keeping track of **who gave you money and who you owe**, plus a to-do list that can ring like an alarm.
+
+I used to track lent and borrowed money in my phone's notes app and kept making math mistakes. Balance replaces that: one list of people, a running balance for each, and nothing leaves the phone.
+
+<p>
+  <img src="docs/screenshots/01-people.png" width="24%" alt="People list with totals" />
+  <img src="docs/screenshots/02-person.png" width="24%" alt="One person's ledger" />
+  <img src="docs/screenshots/03-calculator.png" width="24%" alt="Amount field with a built-in calculator" />
+  <img src="docs/screenshots/04-qr.png" width="24%" alt="Share a ledger as a QR code" />
+</p>
+
+## How it works
+
+### 1. People and balances
+Add a person, then record **You gave** or **You got**. Balance keeps a running total per person and shows what you'll get and what you'll give across everyone, per currency. Filter by *Owe me*, *I owe* or *Settled*, or search by name.
+
+### 2. Type amounts the way you think
+The amount field is a calculator: type `1200+350`, `1700*70%` or `(500+100)*2` and it shows the result as you type. 19 currencies are built in (NPR by default), with lakh grouping for South-Asian currencies (`Rs 1,00,000`).
+
+### 3. Settle up and share
+- **Settle up** adds the one entry that brings a person's balance to zero.
+- **Share → Share as text** sends a readable statement over WhatsApp or SMS.
+- **Share → Show QR code** packs every entry with that person into a QR code. When the other person scans it in their own Balance (scan icon at the top), the entries are added on their side with *gave* and *got* swapped. Scanning the same code twice never adds duplicates.
+
+### 4. To-dos that can ring
+
+<p>
+  <img src="docs/screenshots/05-todos.png" width="24%" alt="To-do list" />
+  <img src="docs/screenshots/07-todo-editor.png" width="24%" alt="To-do editor with a reminder" />
+  <img src="docs/screenshots/06-reminder.png" width="24%" alt="Picking the reminder time" />
+  <img src="docs/screenshots/08-settings.png" width="24%" alt="Settings: reminder sound, backup, restore" />
+</p>
+
+A to-do can have a description, a due date and a linked person. Tap **Remind me** and pick a time and it becomes a reminder: at that time it **rings like an alarm**, full screen even on the lock screen, until you tap **Done**, **Snooze 10 min** or **Dismiss**. Without a time it is a normal to-do. Choose the sound (Alarm, Ringtone or Notification) in Settings and preview it there.
+
+### 5. Your data stays yours
+- Everything is stored on the phone in a local database. No account, no server, no tracking.
+- **Back up** saves people, entries and to-dos to a single file you pick (Downloads, Drive…).
+- **Restore** accepts that backup (it keeps a copy of your current data first) or a **CSV export**, which is merged in without deleting anything.
+- **Export to CSV** gives you a spreadsheet of every entry.
+
+## Build it yourself
+
+Requirements: JDK 17 and the Android SDK (platform 35). No Android Studio needed.
+
+```bash
+git clone https://github.com/Nabwinsaud/balance.git
+cd balance
+./gradlew assembleRelease          # app/build/outputs/apk/release/app-release.apk
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+The release build is signed with your local debug key so it installs directly; use your own keystore if you publish it anywhere.
+
+`./gradlew assembleDebug` builds **Balance Demo** (`com.balance.ledger.demo`), which installs next to the real app and fills itself with made-up people, handy for trying things out or taking screenshots without touching real data.
+
+Tests: `./gradlew testReleaseUnitTest`
+
+## Tech
+
+Kotlin · Jetpack Compose (Material 3) · Room · DataStore · AlarmManager for exact reminders · ZXing (QR codes) · Google code scanner (no camera permission needed).
+
+```
+app/src/main/java/com/balance/ledger/
+├── data/        Room entities, DAOs, repositories, backup/restore
+├── domain/      money formatting, amount calculator, QR share code, CSV import
+├── reminders/   alarm scheduling, ringing notification, full-screen alarm
+└── ui/          people, person ledger, to-dos, settings
+```
+
+## License
+
+[MIT](LICENSE)
