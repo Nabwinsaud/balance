@@ -30,7 +30,8 @@ Add a person, then record **You gave** or **You got**. Balance keeps a running t
 The amount field is a calculator: type `1200+350`, `1700*70%` or `(500+100)*2` and it shows the result as you type. 19 currencies are built in (NPR by default), with lakh grouping for South-Asian currencies (`Rs 1,00,000`).
 
 ### 3. Settle up and share
-- **Settle up** adds the one entry that brings a person's balance to zero.
+- **Settle up** records a payment: the full balance, or just part of it ("paid back 300 of 750").
+- **Remind** sends someone who owes you a friendly reminder over WhatsApp, SMS or any app.
 - **Share → Share as text** sends a readable statement over WhatsApp or SMS.
 - **Share → Show QR code** packs every entry with that person into a QR code. When the other person scans it in their own Balance (scan icon at the top), the entries are added on their side with *gave* and *got* swapped. Scanning the same code twice never adds duplicates.
 
@@ -45,7 +46,17 @@ The amount field is a calculator: type `1200+350`, `1700*70%` or `(500+100)*2` a
 
 A to-do can have a description, a due date and a linked person. Tap **Remind me** and pick a time and it becomes a reminder: at that time it **rings like an alarm**, full screen even on the lock screen, until you tap **Done**, **Snooze 10 min** or **Dismiss**. Without a time it is a normal to-do. Choose the sound (Alarm, Ringtone or Notification) in Settings and preview it there.
 
-### 5. Your data stays yours
+### 5. Expenses from bank SMS
+Open the **Expenses** tab and allow SMS access. Balance reads alert SMS from banks (Nabil, Siddhartha, Prabhu and others) and lists what you spent and received each month, with a bar for each day.
+- Only the amount, date, bank and remark are saved. Personal messages are never read, and nothing leaves your phone.
+- Money moved between your own accounts, and eSewa/Khalti loads, are tagged **Transfer** or **Wallet** and not counted as spending.
+- Tap a transaction to add it to a person's ledger, or hide it.
+- If Android blocks the permission: App info → ⋮ → *Allow restricted settings*.
+
+### 6. App lock
+Settings → Security → **App lock** asks for your fingerprint, face or phone PIN when Balance opens, hides it in Recents and blocks screenshots.
+
+### 7. Your data stays yours
 - Everything is stored on the phone in a local database. No account, no server, no tracking.
 - **Back up** saves people, entries and to-dos to a single file you pick (Downloads, Drive…).
 - **Restore** accepts that backup (it keeps a copy of your current data first) or a **CSV export**, which is merged in without deleting anything.

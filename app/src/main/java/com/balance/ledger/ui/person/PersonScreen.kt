@@ -40,6 +40,10 @@ import com.balance.ledger.ui.theme.tabular
 import com.balance.ledger.util.Dates
 import com.balance.ledger.util.dial
 import com.balance.ledger.util.shareText
+import com.balance.ledger.domain.AmountParser
+import androidx.compose.material.icons.filled.NorthEast
+import androidx.compose.material.icons.filled.SouthWest
+import androidx.compose.material.icons.outlined.NotificationsActive
 import kotlinx.coroutines.launch
 import java.time.YearMonth
 import kotlin.math.absoluteValue
@@ -174,6 +178,7 @@ fun PersonScreen(
                     totalGave = state.totalGave,
                     totalGot = state.totalGot,
                     onSettle = { confirmSettle = true },
+                    onRemind = { context.shareText(vm.reminder(), "Send reminder") },
                 )
             }
 
@@ -189,7 +194,12 @@ fun PersonScreen(
 
             grouped.forEach { (month, rows) ->
                 item(key = "m-$month") {
-                    SectionLabel(Dates.monthYear(month.atDay(1)), Modifier.padding(top = 8.dp))
+                    Text(
+                        Dates.monthYear(month.atDay(1)).uppercase() + "  ·  ${rows.size}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 8.dp, top = 22.dp, bottom = 4.dp),
+                    )
                 }
                 items(rows, key = { it.entry.id }) { row ->
                     EntryRow(row, state.currency, Modifier.animateItem()) {
@@ -255,22 +265,57 @@ fun PersonScreen(
     }
 
     if (confirmSettle && person != null) {
-        val amount = Money.format(state.balance.absoluteValue, state.currency)
-        ConfirmDialog(
-            title = "Settle up?",
-            message = if (state.balance > 0) {
-                "Record $amount received from ${person.name}. The balance becomes zero."
-            } else {
-                "Record $amount paid to ${person.name}. The balance becomes zero."
-            },
-            confirmLabel = "Settle",
+        SettleDialog(
+            name = person.name,
+            balance = state.balance,
+            currency = state.currency,
             onDismiss = { confirmSettle = false },
-            onConfirm = {
-                confirmSettle = false
-                vm.settleUp()
-            },
+            onSettle = { amount -> confirmSettle = false; vm.settleUp(amount) },
         )
     }
+}
+
+/** Settle all of it, or record a part payment (e.g. paid back 300 of 750). */
+@Composable
+private fun SettleDialog(name: String, balance: Long, currency: AppCurrency, onDismiss: () -> Unit, onSettle: (Long) -> Unit) {
+    val full = balance.absoluteValue
+    var text by remember { mutableStateOf(Money.toInput(full, currency)) }
+    val amount = AmountParser.parse(text)?.let { Money.toMinor(it, currency) }
+    val valid = amount != null && amount in 1..full
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Settle up") },
+        text = {
+            Column {
+                Text(
+                    if (balance > 0) "How much did $name pay back?" else "How much did you pay $name?",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    singleLine = true,
+                    prefix = { Text(currency.symbol + " ") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                    isError = text.isNotBlank() && !valid,
+                    supportingText = {
+                        Text(
+                            when {
+                                amount != null && amount > full -> "More than the ${Money.format(full, currency)} balance"
+                                amount == full -> "Clears the full balance"
+                                valid -> "${Money.format(full - amount!!, currency)} will still be pending"
+                                else -> "Total pending: ${Money.format(full, currency)}"
+                            },
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = { TextButton(enabled = valid, onClick = { onSettle(amount!!) }) { Text("Record") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 @Composable
@@ -302,47 +347,61 @@ private fun BalanceHeader(
     totalGave: Long,
     totalGot: Long,
     onSettle: () -> Unit,
+    onRemind: () -> Unit,
 ) {
-    val color = balanceColor(balance)
-    Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                when {
-                    balance > 0 -> "$name owes you"
-                    balance < 0 -> "You owe $name"
-                    else -> "All settled up"
-                },
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                Money.format(balance.absoluteValue, currency),
-                style = MaterialTheme.typography.displaySmall.tabular(),
-                color = color,
-            )
+    val ledger = BalanceTheme.ledger
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
+        Text(
+            when {
+                balance > 0 -> "$name owes you"
+                balance < 0 -> "You owe $name"
+                else -> "All settled up"
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = muted,
+        )
+        Text(
+            Money.format(balance.absoluteValue, currency),
+            style = MaterialTheme.typography.displaySmall.tabular(),
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+            color = if (balance == 0L) MaterialTheme.colorScheme.onSurface else balanceColor(balance),
+        )
+        if (totalGave + totalGot > 0) {
             Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth()) {
-                MiniStat("Total given", Money.format(totalGave, currency), Modifier.weight(1f))
-                MiniStat("Total received", Money.format(totalGot, currency), Modifier.weight(1f))
+            // Share of money you gave vs got back.
+            Row(Modifier.fillMaxWidth().height(8.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (totalGave > 0) Box(Modifier.weight(totalGave.toFloat()).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(ledger.negative))
+                if (totalGot > 0) Box(Modifier.weight(totalGot.toFloat()).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(ledger.positive))
             }
-            if (balance != 0L) {
-                Spacer(Modifier.height(16.dp))
-                FilledTonalButton(onClick = onSettle, shape = RoundedCornerShape(14.dp)) {
+            Spacer(Modifier.height(10.dp))
+            Row {
+                Column(Modifier.weight(1f)) {
+                    Text("You gave", style = MaterialTheme.typography.labelMedium, color = muted)
+                    Text(Money.format(totalGave, currency), style = MaterialTheme.typography.titleMedium.tabular(), color = ledger.negative)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("You got", style = MaterialTheme.typography.labelMedium, color = muted)
+                    Text(Money.format(totalGot, currency), style = MaterialTheme.typography.titleMedium.tabular(), color = ledger.positive)
+                }
+            }
+        }
+        if (balance != 0L) {
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = onSettle, shape = RoundedCornerShape(18.dp)) {
                     Icon(Icons.Outlined.DoneAll, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Settle up")
                 }
+                // Only makes sense to nudge someone who owes you.
+                if (balance > 0) OutlinedButton(onClick = onRemind, shape = RoundedCornerShape(18.dp)) {
+                    Icon(Icons.Outlined.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Remind")
+                }
             }
         }
-    }
-}
-
-@Composable
-private fun MiniStat(label: String, value: String, modifier: Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleSmall.tabular())
     }
 }
 
@@ -366,7 +425,7 @@ private fun EntryRow(row: LedgerRow, currency: AppCurrency, modifier: Modifier =
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                if (gave) Icons.Filled.ArrowUpward else Icons.Filled.ArrowDownward,
+                if (gave) Icons.Filled.NorthEast else Icons.Filled.SouthWest,
                 contentDescription = if (gave) "Gave" else "Got",
                 tint = accent,
                 modifier = Modifier.size(20.dp),
@@ -394,7 +453,7 @@ private fun EntryRow(row: LedgerRow, currency: AppCurrency, modifier: Modifier =
                 color = accent,
             )
             Text(
-                "Bal ${Money.format(row.runningBalance, currency)}",
+                "after: ${Money.format(row.runningBalance, currency)}",
                 style = MaterialTheme.typography.labelSmall.tabular(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

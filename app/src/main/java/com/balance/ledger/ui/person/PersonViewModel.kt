@@ -105,16 +105,18 @@ class PersonViewModel(
         viewModelScope.launch { ledger.saveEntry(entry) }
     }
 
-    fun settleUp() {
+    /** Records a payment that clears [amountMinor] of the balance (all of it by default). */
+    fun settleUp(amountMinor: Long = state.value.balance.absoluteValue) {
         val balance = state.value.balance
-        if (balance == 0L) return
+        if (balance == 0L || amountMinor <= 0L) return
+        val amount = amountMinor.coerceAtMost(balance.absoluteValue)
         viewModelScope.launch {
             ledger.saveEntry(
                 Entry(
                     personId = personId,
                     type = if (balance > 0) EntryType.GOT else EntryType.GAVE,
-                    amountMinor = balance.absoluteValue,
-                    note = "Settled up",
+                    amountMinor = amount,
+                    note = if (amount == balance.absoluteValue) "Settled up" else "Paid back part",
                     date = LocalDate.now(),
                 ),
             )
@@ -129,6 +131,12 @@ class PersonViewModel(
     fun deletePerson() {
         val p = state.value.person ?: return
         viewModelScope.launch { ledger.deletePerson(p) }
+    }
+
+    fun reminder(): String {
+        val s = state.value
+        val p = s.person ?: return ""
+        return "Hi ${p.name}, just a friendly reminder: ${Money.format(s.balance.absoluteValue, s.currency)} is still pending between us. Thanks!"
     }
 
     fun statement(): String {
