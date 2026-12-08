@@ -12,8 +12,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.NorthEast
+import androidx.compose.material.icons.filled.SouthWest
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.foundation.background
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material3.*
@@ -55,6 +62,7 @@ fun ExpensesScreen(vm: ExpensesViewModel = viewModel(factory = ExpensesViewModel
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var selected by remember { mutableStateOf<BankTxn?>(null) }
+    var filter by rememberSaveable { mutableStateOf(Filter.All) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val bg = MaterialTheme.colorScheme.background
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.refresh() }
@@ -80,20 +88,33 @@ fun ExpensesScreen(vm: ExpensesViewModel = viewModel(factory = ExpensesViewModel
             PermissionCard(Modifier.padding(padding)) { permission.launch(Manifest.permission.READ_SMS) }
             return@Scaffold
         }
-        val byDay = remember(state.txns) {
-            state.txns.groupBy { Instant.ofEpochMilli(it.at).atZone(ZoneId.systemDefault()).toLocalDate() }
+        val shown = remember(state.txns, state.kinds, filter) {
+            val want = filter.kinds; state.txns.filter { want == null || state.kinds[it.id] in want }
+        }
+        val byDay = remember(shown) {
+            shown.groupBy { Instant.ofEpochMilli(it.at).atZone(ZoneId.systemDefault()).toLocalDate() }
         }
         LazyColumn(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            item { MonthCard(state.month, state.months, state.spent, state.received, state.moved, vm::setMonth) }
+            item { Summary(state, vm::setMonth) }
+            item {
+                Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Filter.entries.forEach { f ->
+                        FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(f.label) }, shape = RoundedCornerShape(18.dp))
+                    }
+                }
+            }
+            if (shown.isEmpty() && state.txns.isNotEmpty()) {
+                item { Text("Nothing here for ${filter.label.lowercase()}.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(4.dp, 24.dp)) }
+            }
             if (state.txns.isEmpty()) {
                 item { EmptyState(Icons.Outlined.ReceiptLong, "No transactions", "Bank SMS for ${state.month.format(DateTimeFormatter.ofPattern("MMMM yyyy"))} will show up here.") }
             }
             byDay.forEach { (day, list) ->
                 item(key = "d$day") {
-                    Text(dayLabel(day), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Text(dayLabel(day).uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 6.dp))
                 }
                 items(list, key = { it.id }) { t -> TxnRow(t, state.kinds[t.id]) { selected = t } }
@@ -146,43 +167,69 @@ private fun PermissionCard(modifier: Modifier, onAllow: () -> Unit) {
     }
 }
 
+private enum class Filter(val label: String, val kinds: Set<TxnKind>?) {
+    All("All", null),
+    Spent("Spent", setOf(TxnKind.SPEND)),
+    Received("Received", setOf(TxnKind.INCOME)),
+    Moved("Moved", setOf(TxnKind.TRANSFER, TxnKind.WALLET)),
+}
+
 @Composable
-private fun MonthCard(month: YearMonth, months: List<YearMonth>, spent: Long, received: Long, moved: Long, onMonth: (YearMonth) -> Unit) {
+private fun Summary(state: ExpensesUiState, onMonth: (YearMonth) -> Unit) {
     val ledger = BalanceTheme.ledger
-    val i = months.indexOf(month)
-    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { onMonth(months[i + 1]) }, enabled = i in 0 until months.lastIndex) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous month")
-                }
-                Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy")), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                IconButton(onClick = { onMonth(months[i - 1]) }, enabled = i > 0) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next month")
-                }
+    val months = state.months
+    val i = months.indexOf(state.month)
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Spent in " + state.month.format(DateTimeFormatter.ofPattern("MMMM")), style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.weight(1f))
+            IconButton(onClick = { onMonth(months[i + 1]) }, enabled = i in 0 until months.lastIndex) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous month") }
+            IconButton(onClick = { onMonth(months[i - 1]) }, enabled = i > 0) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next month") }
+        }
+        Text(Money.format(state.spent, NPR), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
+        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(buildAnnotatedString {
+                append("Received "); withStyle(SpanStyle(color = ledger.positive, fontWeight = FontWeight.Medium)) { append(Money.format(state.received, NPR)) }
+            }, style = MaterialTheme.typography.bodyMedium, color = muted)
+            if (state.moved > 0) Text(buildAnnotatedString {
+                append("Moved "); withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)) { append(Money.format(state.moved, NPR)) }
+            }, style = MaterialTheme.typography.bodyMedium, color = muted)
+        }
+        DailyBars(state, Modifier.padding(top = 20.dp))
+    }
+}
+
+/** One bar per day of the month: height = money spent that day. */
+@Composable
+private fun DailyBars(state: ExpensesUiState, modifier: Modifier) {
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now()
+    val perDay = remember(state.txns, state.kinds) {
+        state.txns.filter { state.kinds[it.id] == TxnKind.SPEND }
+            .groupBy { Instant.ofEpochMilli(it.at).atZone(zone).dayOfMonth }
+            .mapValues { (_, l) -> l.sumOf { it.amountMinor } }
+    }
+    val max = (perDay.values.maxOrNull() ?: 0L).coerceAtLeast(1L)
+    val days = state.month.lengthOfMonth()
+    val empty = MaterialTheme.colorScheme.surfaceContainerHigh
+    val bar = MaterialTheme.colorScheme.outline
+    val now = MaterialTheme.colorScheme.primary
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            for (d in 1..days) {
+                val v = perDay[d] ?: 0L
+                val isToday = state.month.atDay(d) == today
+                Box(
+                    Modifier.weight(1f).fillMaxHeight(fraction = (v.toFloat() / max).coerceAtLeast(0.05f))
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(if (isToday) now else if (v > 0) bar else empty),
+                )
             }
-            Spacer(Modifier.height(12.dp))
-            Row {
-                Column(Modifier.weight(1f)) {
-                    Text("Spent", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(Money.format(spent, NPR), style = MaterialTheme.typography.headlineSmall, color = ledger.negative)
-                }
-                Column(Modifier.weight(1f)) {
-                    Text("Received", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(Money.format(received, NPR), style = MaterialTheme.typography.headlineSmall, color = ledger.positive)
-                }
-            }
-            if (moved > 0) {
-                Spacer(Modifier.height(12.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Moved to wallets & own accounts", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    Text(Money.format(moved, NPR), style = MaterialTheme.typography.titleSmall)
-                }
-                Text("Not counted as spent", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+            val muted = MaterialTheme.colorScheme.onSurfaceVariant
+            Text("1", style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.weight(1f))
+            Text("$days", style = MaterialTheme.typography.labelSmall, color = muted)
         }
     }
 }
@@ -197,10 +244,11 @@ private fun TxnRow(t: BankTxn, kind: TxnKind?, onClick: () -> Unit) {
                     .then(Modifier.padding(0.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Surface(shape = CircleShape, color = if (t.credit) ledger.positiveContainer else ledger.negativeContainer, modifier = Modifier.fillMaxSize()) {
+                val moved = kind == TxnKind.TRANSFER || kind == TxnKind.WALLET
+                Surface(shape = CircleShape, color = if (moved) MaterialTheme.colorScheme.surfaceContainerHigh else if (t.credit) ledger.positiveContainer else ledger.negativeContainer, modifier = Modifier.fillMaxSize()) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(if (t.credit) Icons.Filled.ArrowDownward else Icons.Filled.ArrowUpward, null,
-                            tint = if (t.credit) ledger.positive else ledger.negative, modifier = Modifier.size(20.dp))
+                        Icon(if (moved) Icons.Filled.SwapHoriz else if (t.credit) Icons.Filled.SouthWest else Icons.Filled.NorthEast, null,
+                            tint = if (moved) MaterialTheme.colorScheme.onSurfaceVariant else if (t.credit) ledger.positive else ledger.negative, modifier = Modifier.size(20.dp))
                     }
                 }
             }

@@ -1,6 +1,8 @@
 package com.balance.ledger.ui.people
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -112,14 +114,13 @@ fun PeopleScreen(
                 top = padding.calculateTopPadding(),
                 bottom = padding.calculateBottomPadding() + 96.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             item(key = "summary") { SummaryCard(state.totals) }
 
             if (state.all.isNotEmpty()) {
                 item(key = "search") {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Spacer(Modifier.height(4.dp))
+                    Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         SearchField(state.query, vm::setQuery, "Search people")
                         Row(
                             Modifier.horizontalScroll(rememberScrollState()),
@@ -130,7 +131,7 @@ fun PeopleScreen(
                                     selected = state.filter == f,
                                     onClick = { vm.setFilter(f) },
                                     label = { Text(f.label) },
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(18.dp),
                                 )
                             }
                         }
@@ -150,9 +151,20 @@ fun PeopleScreen(
                 state.visible.isEmpty() -> item(key = "no-match") {
                     EmptyState(Icons.Outlined.SearchOff, "No matches", "Try a different name or filter.")
                 }
-                else -> items(state.visible, key = { it.person.id }) { s ->
-                    PersonRow(s, onClick = { onOpenPerson(s.person.id) }, modifier = Modifier.animateItem())
-                }
+                else -> state.visible.groupBy { it.balance.coerceIn(-1, 1) }.toSortedMap(compareBy { listOf(1L, -1L, 0L).indexOf(it) })
+                    .forEach { (sign, people) ->
+                        item(key = "h$sign") {
+                            Text(
+                                when (sign) { 1L -> "Owe you"; -1L -> "You owe"; else -> "Settled" }.uppercase() + "  ·  ${people.size}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 4.dp).animateItem(),
+                            )
+                        }
+                        items(people, key = { it.person.id }) { s ->
+                            PersonRow(s, onClick = { onOpenPerson(s.person.id) }, modifier = Modifier.animateItem())
+                        }
+                    }
             }
         }
     }
@@ -220,59 +232,49 @@ fun PeopleScreen(
     }
 }
 
+/** Big net number for the main currency, then a get-vs-give bar; other currencies as one small line. */
 @Composable
 private fun SummaryCard(totals: List<CurrencyTotal>) {
     val ledger = BalanceTheme.ledger
-    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.fillMaxWidth().padding(20.dp)) {
-            Row(Modifier.height(IntrinsicSize.Min)) {
-                SummaryCell(
-                    label = "You'll get",
-                    values = totals.map { Money.format(it.receive, it.currency) },
-                    color = ledger.positive,
-                    modifier = Modifier.weight(1f),
-                )
-                VerticalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                SummaryCell(
-                    label = "You'll give",
-                    values = totals.map { Money.format(it.pay, it.currency) },
-                    color = ledger.negative,
-                    modifier = Modifier.weight(1f),
-                )
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val main = totals.firstOrNull() ?: return
+    val net = main.receive - main.pay
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        Text(
+            when { net > 0 -> "Overall, you'll get"; net < 0 -> "Overall, you'll give"; else -> "All settled" },
+            style = MaterialTheme.typography.bodyMedium, color = muted,
+        )
+        Text(
+            Money.format(net.absoluteValue, main.currency),
+            style = MaterialTheme.typography.displaySmall.tabular(),
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+            color = if (net == 0L) MaterialTheme.colorScheme.onSurface else balanceColor(net),
+        )
+        if (main.receive + main.pay > 0) {
+            Spacer(Modifier.height(16.dp))
+            // Share of money owed to you vs by you.
+            Row(Modifier.fillMaxWidth().height(8.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (main.receive > 0) Box(Modifier.weight(main.receive.toFloat()).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(ledger.positive))
+                if (main.pay > 0) Box(Modifier.weight(main.pay.toFloat()).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(ledger.negative))
             }
-            val nets = totals.map { it.currency to (it.receive - it.pay) }
-            if (nets.any { it.second != 0L }) {
-                HorizontalDivider(Modifier.padding(vertical = 14.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Net",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        nets.joinToString("  ·  ") { (c, n) -> Money.format(n, c, showPlus = true) },
-                        style = MaterialTheme.typography.titleSmall.tabular(),
-                        color = balanceColor(nets.sumOf { it.second }.coerceIn(-1, 1)),
-                    )
+            Spacer(Modifier.height(10.dp))
+            Row {
+                Column(Modifier.weight(1f)) {
+                    Text("You'll get", style = MaterialTheme.typography.labelMedium, color = muted)
+                    Text(Money.format(main.receive, main.currency), style = MaterialTheme.typography.titleMedium.tabular(), color = ledger.positive)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("You'll give", style = MaterialTheme.typography.labelMedium, color = muted)
+                    Text(Money.format(main.pay, main.currency), style = MaterialTheme.typography.titleMedium.tabular(), color = ledger.negative)
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun SummaryCell(label: String, values: List<String>, color: androidx.compose.ui.graphics.Color, modifier: Modifier) {
-    Column(modifier) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(6.dp))
-        values.forEach {
+        val others = totals.drop(1).filter { it.receive != 0L || it.pay != 0L }
+        if (others.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
             Text(
-                it,
-                style = MaterialTheme.typography.headlineSmall.tabular(),
-                color = color,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                "Also: " + others.joinToString("  ·  ") { Money.format(it.receive - it.pay, it.currency, showPlus = true) },
+                style = MaterialTheme.typography.bodySmall.tabular(), color = muted,
             )
         }
     }
@@ -281,18 +283,18 @@ private fun SummaryCell(label: String, values: List<String>, color: androidx.com
 @Composable
 private fun PersonRow(s: PersonSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val currency = Currencies.of(s.person.currency)
-    val color = balanceColor(s.balance)
+    val color = if (s.balance == 0L) MaterialTheme.colorScheme.onSurfaceVariant else balanceColor(s.balance)
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(16.dp),
+        color = androidx.compose.ui.graphics.Color.Transparent,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(s.person.name)
+        Row(Modifier.padding(horizontal = 4.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Avatar(s.person.name, 44.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(s.person.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(s.person.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     text = s.lastActivity?.let { "${Dates.friendly(it)} · ${s.entryCount} ${if (s.entryCount == 1) "entry" else "entries"}" }
                         ?: "No entries yet",
@@ -301,14 +303,11 @@ private fun PersonRow(s: PersonSummary, onClick: () -> Unit, modifier: Modifier 
                 )
             }
             Spacer(Modifier.width(8.dp))
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    Money.format(s.balance.absoluteValue, currency),
-                    style = MaterialTheme.typography.titleMedium.tabular(),
-                    color = color,
-                )
-                Text(balanceShortLabel(s.balance), style = MaterialTheme.typography.labelSmall, color = color)
-            }
+            Text(
+                Money.format(s.balance.absoluteValue, currency),
+                style = MaterialTheme.typography.titleMedium.tabular(),
+                color = color,
+            )
         }
     }
 }
