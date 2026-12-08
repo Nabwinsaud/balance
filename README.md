@@ -80,6 +80,20 @@ app/src/main/java/com/balance/ledger/
 └── ui/          people, person ledger, to-dos, settings
 ```
 
+## Missing something? Contribute
+
+Not satisfied, found a bug, or didn't find the feature you need? You're welcome to change it.
+
+- **Open a pull request.** Fork the repo, make your change on a branch, and open a PR against `main`. Small, focused PRs are easiest to review.
+- **Not a coder?** [Open an issue](https://github.com/Nabwinsaud/balance/issues/new) describing what you need or what went wrong (screenshots help).
+
+Before opening a PR:
+
+1. Build and run it: `./gradlew assembleDebug` installs **Balance Demo** with sample data, so you never need real records to test.
+2. Run the tests: `./gradlew testReleaseUnitTest`.
+3. If you change the database, add a Room `Migration` and bump the schema version. Never wipe existing data: people keep their real money records in this app.
+4. Describe what changed and why; add a screenshot for UI changes.
+
 ## License
 
 [MIT](LICENSE)
